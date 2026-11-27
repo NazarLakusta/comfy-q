@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>COMFY Черга — табло</title>
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/style.css?v=1">
+</head>
+<body>
+  <div class="board">
+    <div class="board-head">
+      <div class="brand"><div class="brand-mark"><svg class="icon lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h7"/></svg></div>
+        <div><div class="brand-name" style="font-size:24px"><b>COMFY</b> Черга</div><div class="brand-sub" id="store" style="font-size:15px"></div></div></div>
+      <div style="text-align:right"><div class="clock" id="clock"></div><span class="sync wait" id="sync">Підключення…</span></div>
+    </div>
+    <div class="board-grid" id="grid"></div>
+  </div>
+<script>
+const key = location.pathname.split('/').pop();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, skew = 0;
+const mins = ts => Math.max(0, Math.floor((Date.now() + skew - ts) / 60000));
+function row(p, right) {
+  return `<div class="item ${p.pos === 1 ? 'lead' : ''}"><div class="pos">${p.pos || '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (p.status === 'client' ? '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '</svg>'}</div><div class="who"><div class="name">${esc(p.name)}</div></div>${right || ''}</div>`;
+}
+function render() {
+  if (!S) return;
+  document.getElementById('store').textContent = S.store.name + ' · ' + new Date(S.day + 'T12:00').toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+  const ready = S.queue.filter(p => p.status === 'ready'), cl = S.queue.filter(p => p.status === 'client');
+  const first = ready[0];
+  document.getElementById('grid').innerHTML = S.closed
+    ? `<div class="board-first" style="grid-column:1/-1"><div class="lbl">Сьогодні</div><div class="nm">Зміну закрито</div></div>`
+    : `<div style="display:grid;gap:18px;align-content:start">
+        <div class="board-first"><div class="lbl">Наступного клієнта зустрічає</div><div class="nm">${first ? esc(first.name) : '—'}</div>
+          <div style="font-size:20px;opacity:.9">${ready[1] ? 'Далі: ' + esc(ready[1].name) : ''}</div></div>
+        <div class="list">${ready.slice(1).map(p => row(p)).join('') || '<div class="empty">У черзі більше нікого</div>'}</div></div>
+      <div style="display:grid;gap:18px;align-content:start">
+        <div><div class="section-title">З клієнтами · ${cl.length}</div><div class="list">${cl.map(p => row(p, `<span class="tag client">${mins(p.consult_started || p.since)} хв</span>`)).join('') || '<div class="empty">—</div>'}</div></div>
+        <div><div class="section-title">На перерві · ${S.breaks.length}</div><div class="list">${S.breaks.map(p => row(p, `<span class="tag ${p.status}">${p.status === 'lunch' ? 'Обід' : 'Перекур'} · ${mins(p.since)} хв</span>`)).join('') || '<div class="empty">—</div>'}</div></div>
+      </div>`;
+}
+async function load() {
+  try {
+    const r = await fetch(`/api/board/${key}/state`, { cache: 'no-store' });
+    if (!r.ok) { document.getElementById('grid').innerHTML = '<div class="card empty">Посилання на табло недійсне</div>'; return; }
+    S = await r.json(); skew = S.serverTime - Date.now(); render();
+    const s = document.getElementById('sync'); s.className = 'sync'; s.textContent = 'Синхронізовано';
+  } catch { const s = document.getElementById('sync'); s.className = 'sync off'; s.textContent = 'Офлайн'; }
+}
+function stream() {
+  const es = new EventSource(`/api/board/${key}/stream`);
+  es.addEventListener('v', e => { if (!S || +e.data !== S.version) load(); });
+  es.onerror = () => { const s = document.getElementById('sync'); s.className = 'sync off'; s.textContent = 'Офлайн'; if (es.readyState === 2) setTimeout(stream, 3000); };
+  es.onopen = load;
+}
+setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' }); render(); }, 15000);
+document.getElementById('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
+load(); stream();
+// раз на годину повністю перезавантажуємо, щоб табло не «старіло»
+setTimeout(() => location.reload(), 3600e3);
+</script>
+</body>
+</html>

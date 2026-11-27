@@ -1,0 +1,21 @@
+{
+  "name": "comfy-queue",
+  "version": "1.0.0",
+  "description": "COMFY Черга — онлайн-черга продавців",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "links": "node src/cli.js links",
+    "new-store": "node src/cli.js new-store"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "qrcode": "^1.5.4",
+    "web-push": "^4.0.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}

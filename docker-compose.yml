@@ -1,0 +1,21 @@
+# Запуск на VPS:  docker compose up -d
+# Caddy сам отримає безкоштовний HTTPS-сертифікат для вашого домену.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - PUBLIC_URL=https://${DOMAIN}
+      - STORE_NAME=${STORE_NAME:-COMFY}
+      - VAPID_SUBJECT=mailto:${EMAIL:-you@example.com}
+    volumes:
+      - ./data:/app/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    volumes:
+      - caddy_data:/data
+volumes:
+  caddy_data:
