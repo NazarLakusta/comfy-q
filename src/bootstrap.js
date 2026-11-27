@@ -1,9 +1,12 @@
 const { db } = require('./db');
-const { code } = require('./util');
+const { code, derivedCode } = require('./util');
 
 function createStore(name, closeTime = '21:30') {
+  // Перший магазин при заданому APP_SECRET отримує сталі коди — посилання не змінюються після перезапуску сервера
+  const first = !db.prepare('SELECT 1 FROM stores LIMIT 1').get() && process.env.APP_SECRET;
+  const c = first ? [derivedCode('seller', 10), derivedCode('admin', 10), derivedCode('board', 16)] : [code(10), code(10), code(16)];
   const r = db.prepare('INSERT INTO stores(name, seller_code, admin_code, board_key, close_time, created_at) VALUES (?,?,?,?,?,?)')
-    .run(name, code(10), code(10), code(16), closeTime, Date.now());
+    .run(name, ...c, closeTime, Date.now());
   const sid = r.lastInsertRowid;
   const ins = db.prepare('INSERT INTO zones(store_id, name) VALUES (?,?)');
   for (const z of ['Смартфони', 'Ноутбуки та ПК', 'ТВ та аудіо', 'Велика побутова техніка', 'Дрібна техніка', 'Аксесуари', 'Каса / видача']) ins.run(sid, z);

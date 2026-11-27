@@ -57,6 +57,7 @@ function stream() {
 setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' }); render(); }, 15000);
 document.getElementById('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 load(); stream();
+setInterval(() => fetch('/health', { cache: 'no-store' }).catch(() => {}), 4 * 60000);
 // раз на годину повністю перезавантажуємо, щоб табло не «старіло»
 setTimeout(() => location.reload(), 3600e3);
 </script>

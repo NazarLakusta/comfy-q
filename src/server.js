@@ -185,7 +185,7 @@ app.get('/api/state', auth, wrap(req => {
     ...s,
     me: {
       id: u.id, name: displayName(u), first_name: u.first_name, last_name: u.last_name, role: u.role, title: u.title,
-      notify_next: !!u.notify_next, login_code: u.login_code, zones: zonesOfUser.all(u.id), push_devices: subCount.get(u.id).n,
+      notify_next: !!u.notify_next, login_code: u.login_code, invite: u.role === 'admin' ? store.admin_code : store.seller_code, zones: zonesOfUser.all(u.id), push_devices: subCount.get(u.id).n,
     },
     me_entry,
     tasks: tasksFor(u),
@@ -482,7 +482,7 @@ app.get('/api/board/:key/stream', (req, res) => {
 
 // ---------- сторінки ----------
 function baseUrl(req) {
-  return (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+  return ((process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL) || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 }
 app.get('/manifest.webmanifest', (req, res) => {
   // Для iPhone: застосунок на головному екрані має окреме сховище cookie,
@@ -512,5 +512,5 @@ setInterval(() => {
   db.prepare('DELETE FROM requests WHERE ts < ?').run(Date.now() - 2 * 24 * 3600e3);
 }, 20000);
 
-ensureFirstStore(process.env.PUBLIC_URL || `http://localhost:${PORT}`);
+ensureFirstStore((process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL) || `http://localhost:${PORT}`);
 app.listen(PORT, () => console.log(`COMFY Черга працює на порту ${PORT}`));

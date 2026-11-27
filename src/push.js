@@ -7,6 +7,13 @@ function loadKeys() {
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
   }
+  if (process.env.APP_SECRET) {
+    // Стабільні ключі з секрету: підписки на сповіщення переживають перезапуск сервера
+    const priv = require('crypto').createHash('sha256').update(process.env.APP_SECRET + ':vapid').digest();
+    const ecdh = require('crypto').createECDH('prime256v1');
+    ecdh.setPrivateKey(priv);
+    return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: priv.toString('base64url') };
+  }
   const row = db.prepare("SELECT v FROM kv WHERE k='vapid'").get();
   if (row) return JSON.parse(row.v);
   const keys = webpush.generateVAPIDKeys();

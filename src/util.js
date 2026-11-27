@@ -23,6 +23,13 @@ function code(n = 8) {
   for (let i = 0; i < n; i++) s += ALPHA[b[i] % ALPHA.length];
   return s;
 }
+/** Стабільний код із секрету (щоб посилання не змінювались після перезапуску на Render). */
+function derivedCode(label, n) {
+  const b = crypto.createHash('sha256').update(String(process.env.APP_SECRET) + ':' + label).digest();
+  let s = '';
+  for (let i = 0; i < n; i++) s += ALPHA[b[i] % ALPHA.length];
+  return s;
+}
 function token() { return crypto.randomBytes(32).toString('base64url'); }
 
 class ApiError extends Error {
@@ -33,4 +40,4 @@ function displayName(u) {
   return u.first_name + (u.last_name ? ' ' + u.last_name.trim()[0] + '.' : '');
 }
 
-module.exports = { TZ: tz, kyiv, hm, code, token, ApiError, displayName };
+module.exports = { TZ: tz, kyiv, hm, code, derivedCode, token, ApiError, displayName };

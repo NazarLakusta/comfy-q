@@ -4,7 +4,7 @@
 const { db } = require('./db');
 const { createStore, printLinks } = require('./bootstrap');
 
-const base = (process.env.PUBLIC_URL || 'http://localhost:' + (process.env.PORT || 3000)).replace(/\/$/, '');
+const base = ((process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL) || 'http://localhost:' + (process.env.PORT || 3000)).replace(/\/$/, '');
 const [cmd, arg] = process.argv.slice(2);
 
 if (cmd === 'links') {

@@ -1,0 +1,15 @@
+# Render Blueprint: Dashboard → New → Blueprint → обрати цей репозиторій
+services:
+  - type: web
+    name: comfy-q
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: APP_SECRET        # з нього будуються сталі посилання-запрошення та ключі push
+        generateValue: true
+      - key: STORE_NAME
+        value: COMFY
+      - key: VAPID_SUBJECT
+        value: mailto:queue@example.com

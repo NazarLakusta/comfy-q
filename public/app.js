@@ -116,6 +116,16 @@ let es = null;
 let lastFirst = false;
 let profileDirty = true;
 const CACHE_KEY = 'cq_last_state';
+const REG_KEY = 'cq_reg';
+
+// Якщо сервер перезапустився з чистою базою (безкоштовний хостинг) — тихо реєструємось знову з тим самим іменем
+async function autoReregister() {
+  let r; try { r = JSON.parse(localStorage.getItem(REG_KEY) || 'null'); } catch {}
+  if (!r?.code || !r.first_name) return false;
+  try { await api('/api/register', r); return true; } catch { return false; }
+}
+// «Пульс»: поки Черга відкрита, сервер не засинає
+setInterval(() => { if (document.visibilityState === 'visible') fetch('/health', { cache: 'no-store' }).catch(() => {}); }, 4 * 60000);
 
 async function loadState() {
   try {
@@ -125,13 +135,20 @@ async function loadState() {
     lastFirst = d.me_entry?.status === 'ready' && d.me_entry.pos === 1;
     if (S && S.me?.zones?.length !== d.me?.zones?.length) profileDirty = true;
     S = d;
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch {}
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(d));
+      if (d.me.invite) localStorage.setItem(REG_KEY, JSON.stringify({ code: d.me.invite, first_name: d.me.first_name, last_name: d.me.last_name }));
+    } catch {}
     setOnline(true);
     render();
     if (becameFirst) { navigator.vibrate?.([180, 80, 180]); document.querySelector('.hero')?.classList.add('pulse'); }
     return d;
   } catch (e) {
-    if (e.status === 401) throw e;
+    if (e.status === 401) {
+      if (S && !loadState._re) { loadState._re = true; const ok = await autoReregister(); loadState._re = false; if (ok) return loadState(); }
+      if (S) location.reload();
+      throw e;
+    }
     setOnline(false);
     throw e;
   }
@@ -408,7 +425,7 @@ function renderProfile() {
     const ok = await sheet('<h3>Вийти з акаунта?</h3><p>Щоб увійти знову, знадобиться код входу (він вище) або нове запрошення.</p>', [{ text: 'Вийти', cls: 'danger-solid', value: true }, { text: 'Скасувати', cls: 'ghost' }]);
     if (!ok) return;
     try { const reg = await navigator.serviceWorker?.ready; const sub = await reg?.pushManager?.getSubscription(); if (sub) { await api('/api/push/unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch {}
-    await api('/api/logout', {}); localStorage.removeItem(CACHE_KEY); location.href = '/login';
+    await api('/api/logout', {}); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(REG_KEY); location.href = '/login';
   };
 }
 
@@ -493,7 +510,7 @@ function showRegister(code) {
   $('#toLogin').onclick = () => { history.replaceState(null, '', '/login'); showLogin(); };
   $('#regForm').onsubmit = async e => {
     e.preventDefault(); const b = e.submitter; b.classList.add('busy');
-    try { await api('/api/register', { code, first_name: $('#rFirst').value, last_name: $('#rLast').value }); history.replaceState(null, '', '/'); await start(); }
+    try { const reg = { code, first_name: $('#rFirst').value.trim(), last_name: $('#rLast').value.trim() }; await api('/api/register', reg); try { localStorage.setItem(REG_KEY, JSON.stringify(reg)); } catch {} history.replaceState(null, '', '/'); await start(); }
     catch (err) { toast(err.message, true); b.classList.remove('busy'); }
   };
 }
@@ -561,6 +578,7 @@ async function boot() {
   } catch (e) {
     if (e.status === 401) {
       if (login) { try { await api('/api/login', { code: login }); return await start(); } catch {} }
+      if (await autoReregister()) { try { return await start(); } catch {} }
       return showLogin();
     }
     // офлайн під час запуску — показуємо збережений стан
